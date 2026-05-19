@@ -5,12 +5,11 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import type { EmailTemplateInput } from './emailTemplateInput';
 
 export interface SendEmailInput {
   apiKey: string;
   from: string;
   to: string;
   subject: string;
-  email: EmailTemplateInput;
+  html: string;
 }

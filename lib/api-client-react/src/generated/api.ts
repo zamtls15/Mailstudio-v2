@@ -20,10 +20,8 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  EmailTemplateInput,
   ErrorResult,
   HealthStatus,
-  RenderEmailResult,
   SendEmailInput,
   SendEmailResult
 } from './api.schemas';
@@ -49,7 +47,6 @@ export const getHealthCheckUrl = () => {
 }
 
 /**
- * Returns server health status
  * @summary Health check
  */
 export const healthCheck = async ( options?: RequestInit): Promise<HealthStatus> => {
@@ -118,78 +115,6 @@ export function useHealthCheck<TData = Awaited<ReturnType<typeof healthCheck>>, 
 
 
 
-export const getRenderEmailUrl = () => {
-
-
-
-
-  return `/api/email/render`
-}
-
-/**
- * Renders the email template to HTML using react-email
- * @summary Render email HTML
- */
-export const renderEmail = async (emailTemplateInput: EmailTemplateInput, options?: RequestInit): Promise<RenderEmailResult> => {
-
-  return customFetch<RenderEmailResult>(getRenderEmailUrl(),
-  {
-    ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(
-      emailTemplateInput,)
-  }
-);}
-
-
-
-
-export const getRenderEmailMutationOptions = <TError = ErrorType<ErrorResult>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof renderEmail>>, TError,{data: BodyType<EmailTemplateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof renderEmail>>, TError,{data: BodyType<EmailTemplateInput>}, TContext> => {
-
-const mutationKey = ['renderEmail'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof renderEmail>>, {data: BodyType<EmailTemplateInput>}> = (props) => {
-          const {data} = props ?? {};
-
-          return  renderEmail(data,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type RenderEmailMutationResult = NonNullable<Awaited<ReturnType<typeof renderEmail>>>
-    export type RenderEmailMutationBody = BodyType<EmailTemplateInput>
-    export type RenderEmailMutationError = ErrorType<ErrorResult>
-
-    /**
- * @summary Render email HTML
- */
-export const useRenderEmail = <TError = ErrorType<ErrorResult>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof renderEmail>>, TError,{data: BodyType<EmailTemplateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
-        Awaited<ReturnType<typeof renderEmail>>,
-        TError,
-        {data: BodyType<EmailTemplateInput>},
-        TContext
-      > => {
-      return useMutation(getRenderEmailMutationOptions(options));
-    }
-
 export const getSendEmailUrl = () => {
 
 
@@ -199,7 +124,6 @@ export const getSendEmailUrl = () => {
 }
 
 /**
- * Sends the composed email through the Resend API using the provided API key
  * @summary Send an email via Resend
  */
 export const sendEmail = async (sendEmailInput: SendEmailInput, options?: RequestInit): Promise<SendEmailResult> => {

@@ -6,9 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export * from './emailTemplateInput';
 export * from './errorResult';
 export * from './healthStatus';
-export * from './renderEmailResult';
 export * from './sendEmailInput';
 export * from './sendEmailResult';

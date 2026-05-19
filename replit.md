@@ -1,36 +1,64 @@
-# [Project name]
+# Email Composer Studio
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+A split-pane email composition tool that lets you configure Resend settings, write markdown messages, preview rendered emails live, and send via Resend API.
 
 ## Run & Operate
 
-- `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)
+- `pnpm --filter @workspace/api-server run dev` — run the API server (port 8080)
+- `pnpm --filter @workspace/email-studio run dev` — run the frontend (port 24073)
 - `pnpm run typecheck` — full typecheck across all packages
 - `pnpm run build` — typecheck + build all packages
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
-- `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- Required env: `DATABASE_URL` — Postgres connection string
 
 ## Stack
 
 - pnpm workspaces, Node.js 24, TypeScript 5.9
-- API: Express 5
-- DB: PostgreSQL + Drizzle ORM
-- Validation: Zod (`zod/v4`), `drizzle-zod`
-- API codegen: Orval (from OpenAPI spec)
-- Build: esbuild (CJS bundle)
+- Frontend: React + Vite (at `/`)
+- API: Express 5 (at `/api`)
+- Email: Client-side HTML generation (pure TS template), Resend API for delivery
+- Validation: Zod, Orval codegen
+- Cloudflare Pages: `wrangler.toml` + `functions/api/email/send.ts`
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- `artifacts/email-studio/` — React Vite frontend
+  - `src/lib/email-template.ts` — pure HTML email template generator (runs in browser + edge)
+  - `src/lib/email-config.ts` — localStorage config persistence
+  - `src/components/email-editor/SettingsPanel.tsx` — left pane (config + compose)
+  - `src/components/email-editor/PreviewPanel.tsx` — right pane (live preview)
+  - `src/App.tsx` — main layout + send logic
+  - `functions/api/email/send.ts` — Cloudflare Pages Function for email sending
+  - `wrangler.toml` — Cloudflare Pages deployment config
+- `artifacts/api-server/` — Express API server (for local dev)
+  - `src/routes/email.ts` — `/api/email/send` endpoint
+- `lib/api-spec/openapi.yaml` — API contract (source of truth)
 
 ## Architecture decisions
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
+- **Client-side email rendering**: The email HTML is generated in the browser using a pure TS template function. No server-side JSX compilation needed — works in any runtime including Cloudflare Workers.
+- **Dual-mode API**: In development (Replit), the Express server handles `/api/email/send`. In Cloudflare Pages production, `functions/api/email/send.ts` handles it transparently.
+- **No database**: Config is persisted to `localStorage`. No auth, no persistence layer needed.
+- **Cloudflare Pages**: Frontend builds to `dist/public/`, Workers function in `functions/`. Deploy with `wrangler pages deploy`.
+
+## Cloudflare Deployment
+
+```bash
+# Build the frontend
+pnpm --filter @workspace/email-studio run build
+
+# Deploy to Cloudflare Pages (from artifacts/email-studio/)
+cd artifacts/email-studio
+npx wrangler pages deploy dist/public --project-name email-composer-studio
+```
+
+Or connect the `artifacts/email-studio` directory to a Cloudflare Pages project via the dashboard (Git integration).
 
 ## Product
 
-_Describe the high-level user-facing capabilities of this app once they exist._
+- Left pane: Configuration (logo URL, sending address, company name, Resend API key) + Compose (to, subject, markdown message, optional CTA button)
+- Right pane: Live email preview rendered in iframe, with From/To/Subject header
+- Mobile: Tabbed layout switching between Settings and Preview
+- Send button: sends to recipient; Test button: sends to your own sending address
 
 ## User preferences
 
@@ -38,8 +66,7 @@ _Populate as you build — explicit user instructions worth remembering across s
 
 ## Gotchas
 
-_Populate as you build — sharp edges, "always run X before Y" rules._
-
-## Pointers
-
-- See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details
+- Always run codegen after changing `lib/api-spec/openapi.yaml`
+- The Resend API key is stored in localStorage — warn users not to paste production keys on shared devices
+- Cloudflare Pages Functions must use `EventContext` from `@cloudflare/workers-types`
+- `wrangler.toml` is in `artifacts/email-studio/`, not the workspace root

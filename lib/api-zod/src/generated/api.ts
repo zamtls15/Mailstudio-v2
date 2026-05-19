@@ -9,7 +9,6 @@ import * as zod from 'zod';
 
 
 /**
- * Returns server health status
  * @summary Health check
  */
 export const HealthCheckResponse = zod.object({
@@ -18,27 +17,6 @@ export const HealthCheckResponse = zod.object({
 
 
 /**
- * Renders the email template to HTML using react-email
- * @summary Render email HTML
- */
-export const RenderEmailBody = zod.object({
-  "logoUrl": zod.string().nullish(),
-  "companyName": zod.string().nullish(),
-  "sendingDomain": zod.string().nullish(),
-  "subject": zod.string().nullish(),
-  "message": zod.string().nullish(),
-  "ctaEnabled": zod.boolean().nullish(),
-  "ctaLabel": zod.string().nullish(),
-  "ctaUrl": zod.string().nullish()
-})
-
-export const RenderEmailResponse = zod.object({
-  "html": zod.string()
-})
-
-
-/**
- * Sends the composed email through the Resend API using the provided API key
  * @summary Send an email via Resend
  */
 export const SendEmailBody = zod.object({
@@ -46,16 +24,7 @@ export const SendEmailBody = zod.object({
   "from": zod.string(),
   "to": zod.string(),
   "subject": zod.string(),
-  "email": zod.object({
-  "logoUrl": zod.string().nullish(),
-  "companyName": zod.string().nullish(),
-  "sendingDomain": zod.string().nullish(),
-  "subject": zod.string().nullish(),
-  "message": zod.string().nullish(),
-  "ctaEnabled": zod.boolean().nullish(),
-  "ctaLabel": zod.string().nullish(),
-  "ctaUrl": zod.string().nullish()
-})
+  "html": zod.string()
 })
 
 export const SendEmailResponse = zod.object({

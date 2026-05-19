@@ -9,35 +9,12 @@ export interface HealthStatus {
   status: string;
 }
 
-export interface EmailTemplateInput {
-  /** @nullable */
-  logoUrl?: string | null;
-  /** @nullable */
-  companyName?: string | null;
-  /** @nullable */
-  sendingDomain?: string | null;
-  /** @nullable */
-  subject?: string | null;
-  /** @nullable */
-  message?: string | null;
-  /** @nullable */
-  ctaEnabled?: boolean | null;
-  /** @nullable */
-  ctaLabel?: string | null;
-  /** @nullable */
-  ctaUrl?: string | null;
-}
-
-export interface RenderEmailResult {
-  html: string;
-}
-
 export interface SendEmailInput {
   apiKey: string;
   from: string;
   to: string;
   subject: string;
-  email: EmailTemplateInput;
+  html: string;
 }
 
 export interface SendEmailResult {
