@@ -3,6 +3,7 @@ export interface EmailConfig {
   sendingDomain: string;
   apiKey: string;
   companyName: string;
+  companyAddress: string;
 }
 
 const STORAGE_KEY = "email-editor-config-v1";
@@ -12,6 +13,7 @@ export const defaultConfig: EmailConfig = {
   sendingDomain: "",
   apiKey: "",
   companyName: "",
+  companyAddress: "",
 };
 
 export function loadConfig(): EmailConfig {
