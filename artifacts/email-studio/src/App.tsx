@@ -53,26 +53,33 @@ function useTheme() {
 
 function ComposerLayout() {
   const { dark, toggle } = useTheme();
+  // `savedConfig` mirrors what is actually in localStorage
+  const [savedConfig, setSavedConfig] = useState<EmailConfig>(defaultConfig);
+  // `config` is the live editing state (may differ from savedConfig)
   const [config, setConfig] = useState<EmailConfig>(defaultConfig);
   const [compose, setCompose] = useState<ComposeState>(defaultCompose);
   const [sending, setSending] = useState(false);
-  const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
-    setConfig(loadConfig());
+    const loaded = loadConfig();
+    setConfig(loaded);
+    setSavedConfig(loaded);
 
     // Apply URL params on first load
     const params = parseUrlParams();
     if (hasUrlParams(params)) {
       setCompose((base) => applyUrlParams(base, params));
     }
-
-    setHydrated(true);
   }, []);
 
-  useEffect(() => {
-    if (hydrated) saveConfig(config);
-  }, [config, hydrated]);
+  // True when the user has made changes that haven't been saved yet
+  const isDirty = JSON.stringify(config) !== JSON.stringify(savedConfig);
+
+  const handleSaveConfig = useCallback(() => {
+    saveConfig(config);
+    setSavedConfig({ ...config });
+    toast.success("Configuration saved", { description: "Your settings have been saved." });
+  }, [config]);
 
   const from =
     config.companyName && config.sendingDomain
@@ -193,7 +200,7 @@ function ComposerLayout() {
             ))}
           </TabsList>
           <TabsContent value="config" className="mt-0 flex-1 overflow-auto">
-            <ConfigPanel config={config} onConfigChange={setConfig} />
+            <ConfigPanel config={config} onConfigChange={setConfig} isDirty={isDirty} onSave={handleSaveConfig} />
           </TabsContent>
           <TabsContent value="compose" className="mt-0 flex-1 overflow-auto">
             <ComposePanel
@@ -227,7 +234,7 @@ function ComposerLayout() {
               ))}
             </TabsList>
             <TabsContent value="config" className="mt-0 flex-1 overflow-auto">
-              <ConfigPanel config={config} onConfigChange={setConfig} />
+              <ConfigPanel config={config} onConfigChange={setConfig} isDirty={isDirty} onSave={handleSaveConfig} />
             </TabsContent>
             <TabsContent value="compose" className="mt-0 flex-1 overflow-auto">
               <ComposePanel

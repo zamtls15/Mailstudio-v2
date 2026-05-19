@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { AlertTriangle, Eye, EyeOff, Settings2, Globe, Building2, FileCode2 } from "lucide-react";
+import { AlertTriangle, Eye, EyeOff, Settings2, Globe, Building2, FileCode2, Save, Check } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import type { EmailConfig } from "@/lib/email-config";
@@ -10,6 +11,8 @@ import type { EmailConfig } from "@/lib/email-config";
 interface Props {
   config: EmailConfig;
   onConfigChange: (next: EmailConfig) => void;
+  isDirty: boolean;
+  onSave: () => void;
 }
 
 const VARIABLES = [
@@ -18,22 +21,54 @@ const VARIABLES = [
   { token: "{{company_address}}", example: "123 Main St, City", note: "From Company address" },
 ];
 
-export function ConfigPanel({ config, onConfigChange }: Props) {
+export function ConfigPanel({ config, onConfigChange, isDirty, onSave }: Props) {
   const [revealKey, setRevealKey] = useState(false);
+  const [justSaved, setJustSaved] = useState(false);
 
   const setConfig = <K extends keyof EmailConfig>(key: K, value: EmailConfig[K]) =>
     onConfigChange({ ...config, [key]: value });
 
   const isConfigured = !!config.apiKey.trim() && !!config.sendingDomain.trim();
 
+  const handleSave = () => {
+    onSave();
+    setJustSaved(true);
+    setTimeout(() => setJustSaved(false), 2000);
+  };
+
   return (
     <div className="space-y-4 p-4">
-      {/* Status badge */}
-      <div className="flex items-center gap-2">
-        <Badge variant={isConfigured ? "default" : "secondary"} className="text-xs">
-          {isConfigured ? "Ready to send" : "Setup required"}
-        </Badge>
-        <span className="text-xs text-muted-foreground">Stored in localStorage</span>
+      {/* Status row */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Badge variant={isConfigured ? "default" : "secondary"} className="text-xs">
+            {isConfigured ? "Ready to send" : "Setup required"}
+          </Badge>
+          {isDirty && (
+            <Badge variant="outline" className="border-amber-400 text-xs text-amber-600 dark:text-amber-400">
+              Unsaved changes
+            </Badge>
+          )}
+        </div>
+        <Button
+          size="sm"
+          variant={isDirty ? "default" : "outline"}
+          onClick={handleSave}
+          disabled={!isDirty && !justSaved}
+          className="h-7 gap-1.5 px-3 text-xs"
+        >
+          {justSaved ? (
+            <>
+              <Check className="h-3.5 w-3.5 text-green-500" />
+              Saved
+            </>
+          ) : (
+            <>
+              <Save className="h-3.5 w-3.5" />
+              Save
+            </>
+          )}
+        </Button>
       </div>
 
       {/* Sender identity */}
