@@ -10,6 +10,8 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: email
+    description: Email compose and send operations
 paths:
   /healthz:
     get:
@@ -24,6 +26,56 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /email/render:
+    post:
+      operationId: renderEmail
+      tags: [email]
+      summary: Render email HTML
+      description: Renders the email template to HTML using react-email
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailTemplateInput"
+      responses:
+        "200":
+          description: Rendered HTML
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RenderEmailResult"
+        "500":
+          description: Render error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResult"
+  /email/send:
+    post:
+      operationId: sendEmail
+      tags: [email]
+      summary: Send an email via Resend
+      description: Sends the composed email through the Resend API using the provided API key
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SendEmailInput"
+      responses:
+        "200":
+          description: Email sent successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SendEmailResult"
+        "400":
+          description: Validation error or Resend API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResult"
 components:
   schemas:
     HealthStatus:
@@ -33,4 +85,62 @@ components:
           type: string
       required:
         - status
-
+    EmailTemplateInput:
+      type: object
+      properties:
+        logoUrl:
+          type: ["string", "null"]
+        companyName:
+          type: ["string", "null"]
+        sendingDomain:
+          type: ["string", "null"]
+        subject:
+          type: ["string", "null"]
+        message:
+          type: ["string", "null"]
+        ctaEnabled:
+          type: ["boolean", "null"]
+        ctaLabel:
+          type: ["string", "null"]
+        ctaUrl:
+          type: ["string", "null"]
+    RenderEmailResult:
+      type: object
+      properties:
+        html:
+          type: string
+      required:
+        - html
+    SendEmailInput:
+      type: object
+      required:
+        - apiKey
+        - from
+        - to
+        - subject
+        - email
+      properties:
+        apiKey:
+          type: string
+        from:
+          type: string
+        to:
+          type: string
+        subject:
+          type: string
+        email:
+          $ref: "#/components/schemas/EmailTemplateInput"
+    SendEmailResult:
+      type: object
+      properties:
+        id:
+          type: ["string", "null"]
+      required:
+        - id
+    ErrorResult:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
