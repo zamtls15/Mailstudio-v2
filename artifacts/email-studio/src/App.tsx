@@ -1,8 +1,9 @@
 import { useEffect, useState, useCallback } from "react";
+import { Route, Switch, Link } from "wouter";
 import { Toaster } from "sonner";
 import { toast } from "sonner";
 import { marked } from "marked";
-import { Moon, Sun } from "lucide-react";
+import { Moon, Sun, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ConfigPanel } from "@/components/email-editor/ConfigPanel";
@@ -10,6 +11,8 @@ import { ComposePanel } from "@/components/email-editor/ComposePanel";
 import { PreviewPanel } from "@/components/email-editor/PreviewPanel";
 import { defaultConfig, loadConfig, saveConfig, type EmailConfig } from "@/lib/email-config";
 import { generateEmailHtml } from "@/lib/email-template";
+import { parseUrlParams, applyUrlParams, hasUrlParams } from "@/lib/url-params";
+import DocsPage from "@/pages/docs";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -22,7 +25,7 @@ export interface ComposeState {
   ctaUrl: string;
 }
 
-const initialCompose: ComposeState = {
+const defaultCompose: ComposeState = {
   to: "",
   subject: "",
   message: "",
@@ -40,26 +43,30 @@ function useTheme() {
 
   useEffect(() => {
     const root = document.documentElement;
-    if (dark) {
-      root.classList.add("dark");
-    } else {
-      root.classList.remove("dark");
-    }
+    if (dark) root.classList.add("dark");
+    else root.classList.remove("dark");
     localStorage.setItem("theme", dark ? "dark" : "light");
   }, [dark]);
 
   return { dark, toggle: () => setDark((d) => !d) };
 }
 
-export default function App() {
+function ComposerLayout() {
   const { dark, toggle } = useTheme();
   const [config, setConfig] = useState<EmailConfig>(defaultConfig);
-  const [compose, setCompose] = useState<ComposeState>(initialCompose);
+  const [compose, setCompose] = useState<ComposeState>(defaultCompose);
   const [sending, setSending] = useState(false);
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
     setConfig(loadConfig());
+
+    // Apply URL params on first load
+    const params = parseUrlParams();
+    if (hasUrlParams(params)) {
+      setCompose((base) => applyUrlParams(base, params));
+    }
+
     setHydrated(true);
   }, []);
 
@@ -138,17 +145,21 @@ export default function App() {
     ctaUrl: compose.ctaUrl,
   };
 
-  return (
-    <div className="min-h-screen bg-background text-foreground">
-      {/* Header */}
-      <header className="sticky top-0 z-50 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-        <div className="flex h-14 items-center justify-between px-4">
-          <div>
-            <h1 className="text-base font-semibold tracking-tight">Email Composer</h1>
-            <p className="hidden text-xs text-muted-foreground sm:block">
-              Compose &amp; send via Resend
-            </p>
-          </div>
+  const header = (
+    <header className="sticky top-0 z-50 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+      <div className="flex h-14 items-center justify-between px-4">
+        <div>
+          <h1 className="text-base font-semibold tracking-tight">Email Composer</h1>
+          <p className="hidden text-xs text-muted-foreground sm:block">
+            Compose &amp; send via Resend
+          </p>
+        </div>
+        <div className="flex items-center gap-1">
+          <Link href="/docs">
+            <Button variant="ghost" size="icon" aria-label="Documentation" className="h-9 w-9">
+              <BookOpen className="h-4 w-4" />
+            </Button>
+          </Link>
           <Button
             variant="ghost"
             size="icon"
@@ -159,30 +170,27 @@ export default function App() {
             {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </Button>
         </div>
-      </header>
+      </div>
+    </header>
+  );
+
+  return (
+    <div className="min-h-screen bg-background text-foreground">
+      {header}
 
       {/* Mobile: 3-tab layout */}
       <div className="lg:hidden">
-        <Tabs defaultValue="config" className="flex h-[calc(100dvh-3.5rem)] flex-col">
+        <Tabs defaultValue="compose" className="flex h-[calc(100dvh-3.5rem)] flex-col">
           <TabsList className="grid w-full grid-cols-3 rounded-none border-b bg-background px-0">
-            <TabsTrigger
-              value="config"
-              className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none"
-            >
-              Config
-            </TabsTrigger>
-            <TabsTrigger
-              value="compose"
-              className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none"
-            >
-              Compose
-            </TabsTrigger>
-            <TabsTrigger
-              value="preview"
-              className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none"
-            >
-              Preview
-            </TabsTrigger>
+            {(["config", "compose", "preview"] as const).map((tab) => (
+              <TabsTrigger
+                key={tab}
+                value={tab}
+                className="rounded-none border-b-2 border-transparent capitalize data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none"
+              >
+                {tab}
+              </TabsTrigger>
+            ))}
           </TabsList>
           <TabsContent value="config" className="mt-0 flex-1 overflow-auto">
             <ConfigPanel config={config} onConfigChange={setConfig} />
@@ -205,22 +213,18 @@ export default function App() {
 
       {/* Desktop: split pane */}
       <div className="hidden lg:flex" style={{ height: "calc(100dvh - 3.5rem)" }}>
-        {/* Left column: tabbed Config + Compose */}
         <div className="flex w-[420px] shrink-0 flex-col border-r">
           <Tabs defaultValue="compose" className="flex flex-1 flex-col overflow-hidden">
             <TabsList className="grid w-full grid-cols-2 rounded-none border-b bg-background px-0">
-              <TabsTrigger
-                value="config"
-                className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none"
-              >
-                Configuration
-              </TabsTrigger>
-              <TabsTrigger
-                value="compose"
-                className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none"
-              >
-                Compose
-              </TabsTrigger>
+              {(["config", "compose"] as const).map((tab) => (
+                <TabsTrigger
+                  key={tab}
+                  value={tab}
+                  className="rounded-none border-b-2 border-transparent capitalize data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none"
+                >
+                  {tab === "config" ? "Configuration" : "Compose"}
+                </TabsTrigger>
+              ))}
             </TabsList>
             <TabsContent value="config" className="mt-0 flex-1 overflow-auto">
               <ConfigPanel config={config} onConfigChange={setConfig} />
@@ -237,8 +241,6 @@ export default function App() {
             </TabsContent>
           </Tabs>
         </div>
-
-        {/* Right column: Preview */}
         <div className="flex flex-1 flex-col overflow-hidden">
           <PreviewPanel {...previewProps} />
         </div>
@@ -246,5 +248,14 @@ export default function App() {
 
       <Toaster richColors position="bottom-right" />
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <Switch>
+      <Route path="/docs" component={DocsPage} />
+      <Route component={ComposerLayout} />
+    </Switch>
   );
 }
