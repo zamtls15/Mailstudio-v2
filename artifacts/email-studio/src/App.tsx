@@ -1,14 +1,17 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { Route, Switch, Link } from "wouter";
 import { Toaster } from "sonner";
 import { toast } from "sonner";
 import { marked } from "marked";
 import { Moon, Sun, BookOpen } from "lucide-react";
+import { getDb } from "@/lib/db";
+import { insertEmailSend } from "@workspace/db/turso";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ConfigPanel } from "@/components/email-editor/ConfigPanel";
 import { ComposePanel } from "@/components/email-editor/ComposePanel";
 import { PreviewPanel } from "@/components/email-editor/PreviewPanel";
+import { SendHistory } from "@/components/email-editor/SendHistory";
 import { defaultConfig, loadConfig, saveConfig, type EmailConfig } from "@/lib/email-config";
 import { generateEmailHtml } from "@/lib/email-template";
 import { parseUrlParams, applyUrlParams, hasUrlParams } from "@/lib/url-params";
@@ -86,10 +89,18 @@ function ComposerLayout() {
       ? `${config.companyName} <${config.sendingDomain}>`
       : config.sendingDomain || "onboarding@resend.dev";
 
+  // Ref so history panel can refresh after a send
+  const historyKey = useRef(0);
+  const [historyRefresh, setHistoryRefresh] = useState(0);
+
   const handleSend = useCallback(
     async (overrideTo?: string) => {
       const to = overrideTo ?? compose.to;
       setSending(true);
+      let status: "sent" | "failed" = "failed";
+      let resendId: string | undefined;
+      let errorMsg: string | undefined;
+
       try {
         const src = compose.message.trim();
         const messageHtml = src
@@ -99,6 +110,7 @@ function ComposerLayout() {
         const html = generateEmailHtml({
           logoUrl: config.logoUrl,
           companyName: config.companyName,
+          companyAddress: config.companyAddress,
           sendingDomain: config.sendingDomain,
           subject: compose.subject,
           message: compose.message,
@@ -122,12 +134,33 @@ function ComposerLayout() {
 
         const body = (await res.json()) as { id?: string; error?: string };
         if (!res.ok) throw new Error(body.error ?? `Server returned ${res.status}`);
+
+        status = "sent";
+        resendId = body.id;
         toast.success("Email sent", { description: `Delivered to ${to}` });
       } catch (err) {
-        toast.error("Send failed", {
-          description: err instanceof Error ? err.message : "Failed to send email",
-        });
+        errorMsg = err instanceof Error ? err.message : "Failed to send email";
+        toast.error("Send failed", { description: errorMsg });
       } finally {
+        // Record to DB regardless of outcome (skipped when Turso is not configured)
+        try {
+          const db = await getDb();
+          if (!db) throw new Error("DB not configured");
+          await insertEmailSend(db, {
+            id: crypto.randomUUID(),
+            createdAt: new Date(),
+            toAddress: to,
+            fromAddress: from,
+            subject: compose.subject,
+            status,
+            resendId: resendId ?? null,
+            error: errorMsg ?? null,
+          });
+          historyKey.current += 1;
+          setHistoryRefresh(historyKey.current);
+        } catch {
+          // DB errors are non-fatal — don't interrupt the UX
+        }
         setSending(false);
       }
     },
@@ -185,11 +218,11 @@ function ComposerLayout() {
     <div className="min-h-screen bg-background text-foreground">
       {header}
 
-      {/* Mobile: 3-tab layout */}
+      {/* Mobile: 4-tab layout */}
       <div className="lg:hidden">
         <Tabs defaultValue="compose" className="flex h-[calc(100dvh-3.5rem)] flex-col">
-          <TabsList className="grid w-full grid-cols-3 rounded-none border-b bg-background px-0">
-            {(["config", "compose", "preview"] as const).map((tab) => (
+          <TabsList className="grid w-full grid-cols-4 rounded-none border-b bg-background px-0">
+            {(["config", "compose", "preview", "history"] as const).map((tab) => (
               <TabsTrigger
                 key={tab}
                 value={tab}
@@ -215,6 +248,9 @@ function ComposerLayout() {
           <TabsContent value="preview" className="mt-0 flex-1 overflow-auto">
             <PreviewPanel {...previewProps} />
           </TabsContent>
+          <TabsContent value="history" className="mt-0 flex-1 overflow-auto">
+            <SendHistory key={historyRefresh} />
+          </TabsContent>
         </Tabs>
       </div>
 
@@ -222,14 +258,14 @@ function ComposerLayout() {
       <div className="hidden lg:flex" style={{ height: "calc(100dvh - 3.5rem)" }}>
         <div className="flex w-[420px] shrink-0 flex-col border-r">
           <Tabs defaultValue="compose" className="flex flex-1 flex-col overflow-hidden">
-            <TabsList className="grid w-full grid-cols-2 rounded-none border-b bg-background px-0">
-              {(["config", "compose"] as const).map((tab) => (
+            <TabsList className="grid w-full grid-cols-3 rounded-none border-b bg-background px-0">
+              {(["config", "compose", "history"] as const).map((tab) => (
                 <TabsTrigger
                   key={tab}
                   value={tab}
                   className="rounded-none border-b-2 border-transparent capitalize data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none"
                 >
-                  {tab === "config" ? "Configuration" : "Compose"}
+                  {tab === "config" ? "Config" : tab === "compose" ? "Compose" : "History"}
                 </TabsTrigger>
               ))}
             </TabsList>
@@ -245,6 +281,9 @@ function ComposerLayout() {
                 onTestSend={handleTestSend}
                 sending={sending}
               />
+            </TabsContent>
+            <TabsContent value="history" className="mt-0 flex-1 overflow-auto">
+              <SendHistory key={historyRefresh} />
             </TabsContent>
           </Tabs>
         </div>
